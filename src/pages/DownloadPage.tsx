@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
+import { CodeBlock } from '../components/CodeBlock/CodeBlock';
 import { Card, Badge } from '@boson/shared';
 import { Terminal, Line, C } from '../components/Terminal/Terminal';
 import { useLatestRelease, versionLabel } from '../hooks/useLatestRelease';
 import './DownloadPage.css';
+
+const LINUX_INSTALL = 'curl -fsSL https://get.boson.chat/app | sh';
 
 type DetectedOS = 'mac' | 'windows' | 'linux' | 'android' | 'ios' | null;
 
@@ -117,13 +120,19 @@ export function DownloadPage() {
                   <LinuxIcon />
                   {recommended('linux')}
                   <h3>Linux</h3>
-                  <span class="dl-arch">x64 · GTK 4 &amp; WebKitGTK 6.0</span>
+                  <span class="dl-arch">x64 · Ubuntu, Debian, Fedora, Arch, openSUSE</span>
+                  <div class="dl-install">
+                    <CodeBlock code={LINUX_INSTALL} shell label="Install in a terminal" />
+                  </div>
                   <div class="dl-actions">
-                    <a class="btn btn-primary" href={DL('Boson-linux-x86_64.tar.gz')} rel="noopener">
-                      Download (.tar.gz)
+                    <a class="btn btn-secondary btn-sm" href={DL('Boson-linux-x86_64.tar.gz')} rel="noopener">
+                      Or download the .tar.gz
                     </a>
                   </div>
-                  <span class="dl-bytes">The app, a .desktop entry and its icon. Calls: voice, and watching video; sending a camera or screen isn't in Linux builds yet</span>
+                  <span class="dl-bytes">
+                    Installs what it needs (after asking), checks the download and adds Boson to your app menu; it updates itself.{' '}
+                    <a href="https://get.boson.chat/app.sh" rel="noopener">Read the script</a>. Calls: voice, and watching video; sending a camera or screen isn't in Linux builds yet
+                  </span>
                 </div>
               </Card>
             </article>
@@ -232,7 +241,7 @@ export function DownloadPage() {
             <div>
               <h3>Linux</h3>
               <ul>
-                <li>GTK 4 and WebKitGTK 6.0 (Ubuntu 24.04+, Fedora 39+, Debian 13+)</li>
+                <li>x86_64, with GTK 4 and WebKitGTK 6.0: Ubuntu 22.04+, Debian 12+, Fedora 39+, Arch, openSUSE Tumbleweed, RHEL / Alma / Rocky 10 (EPEL). The install command adds them for you</li>
                 <li>libsecret + Secret Service backend (GNOME Keyring, KWallet)</li>
                 <li>Wayland or X11 supported</li>
               </ul>
@@ -335,8 +344,8 @@ export function DownloadPage() {
           </div>
           <p class="muted" style="max-width: 72ch;">
             On Windows, SmartScreen will show a "Windows protected your PC" prompt the first time —
-            click <strong>More info</strong> then <strong>Run anyway</strong>. Linux builds
-            don't need any of this.
+            click <strong>More info</strong> then <strong>Run anyway</strong>. On Linux, the
+            install command checks the download against the release's SHA-256 for you.
           </p>
         </div>
       </section>
