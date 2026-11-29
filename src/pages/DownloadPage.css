@@ -125,3 +125,8 @@
 .download-cta .container { max-width: 640px; }
 
 .dl-card > .bds-badge { align-self: flex-start; }
+/* Linux: the one-line install, in the card. */
+.dl-card .dl-install { width: 100%; min-width: 0; margin-top: 6px; text-align: left; }
+.dl-card .dl-install .codeblock-pre { overflow-x: auto; font-size: 12.5px; }
+.dl-card-wrap, .dl-card-wrap > *, .dl-card { min-width: 0; }
+.dl-card .dl-install .codeblock { max-width: 100%; }
