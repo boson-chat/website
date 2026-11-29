@@ -119,8 +119,8 @@ export function DownloadPage() {
                 <div class="dl-card">
                   <LinuxIcon />
                   {recommended('linux')}
-                  <h3>Linux</h3>
-                  <span class="dl-arch">x64 · Ubuntu, Debian, Fedora, Arch, openSUSE</span>
+                  <h3>Linux · FreeBSD</h3>
+                  <span class="dl-arch">x64 · Ubuntu, Debian, Fedora, Arch, openSUSE · FreeBSD 14+ (x64, arm64)</span>
                   <div class="dl-install">
                     <CodeBlock code={LINUX_INSTALL} shell label="Install in a terminal" />
                   </div>
@@ -242,6 +242,7 @@ export function DownloadPage() {
               <h3>Linux</h3>
               <ul>
                 <li>x86_64, with GTK 4 and WebKitGTK 6.0: Ubuntu 22.04+, Debian 12+, Fedora 39+, Arch, openSUSE Tumbleweed, RHEL / Alma / Rocky 10 (EPEL). The install command adds them for you</li>
+                <li>FreeBSD 14+ on amd64 or arm64: the same command installs gtk4 and webkit2-gtk_60 with pkg</li>
                 <li>libsecret + Secret Service backend (GNOME Keyring, KWallet)</li>
                 <li>Wayland or X11 supported</li>
               </ul>

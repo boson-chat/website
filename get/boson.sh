@@ -6,13 +6,14 @@
 #   curl -fsSL https://get.boson.chat/server | sudo sh self-host a Boson server
 #   curl -fsSL https://get.boson.chat | sudo sh -s -- --yes   (as before: a server)
 #
-# The app (Linux, x86_64): installs what it needs to run (GTK 4, WebKitGTK
-# 6.0, GStreamer) with the system's package manager after asking, downloads
+# The app (Linux x86_64, FreeBSD amd64/arm64): installs what it needs to run
+# (GTK 4, WebKitGTK 6.0, GStreamer) with the system's package manager (apt,
+# dnf, pacman, zypper or pkg) after asking, downloads
 # the newest release from GitHub, checks it against the release's
-# SHA256SUMS.txt and puts it in ~/.local (for the user that ran sudo, when
-# run with sudo), with a menu entry and the boson:// link handler. The app
+# SHA256SUMS.txt and puts it in ~/.local (for the user that ran sudo or
+# doas, when run with one), with a menu entry and the boson:// link handler. The app
 # updates itself from there. Run as root without sudo, it installs for
-# everyone under /opt/boson instead.
+# everyone under /opt/boson (/usr/local/boson on FreeBSD) instead.
 #
 # A server: hands over to boson-chat/stack's install.sh, which checks the
 # host, installs Docker if needed and starts the setup wizard. Options this
@@ -39,7 +40,8 @@ REPO=boson-chat/boson
 STACK_SCRIPT=https://raw.githubusercontent.com/boson-chat/stack/main/install.sh
 WEB_APP=https://chat.boson.chat
 DOWNLOADS=https://boson.chat/download
-ASSET=Boson-linux-x86_64.tar.gz
+ASSET=
+OS=
 
 YES=false
 UNINSTALL=false
@@ -248,9 +250,15 @@ fetch() {
 	fi
 }
 
+# SUDO: sudo, or doas where that's what there is (FreeBSD often).
+SUDO=sudo
+command -v sudo >/dev/null 2>&1 || ! command -v doas >/dev/null 2>&1 || SUDO=doas
 as_root() {
-	if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi
+	if [ "$(id -u)" = 0 ]; then "$@"; else $SUDO "$@"; fi
 }
+
+# uid_of PATH: its owner (GNU stat, then BSD stat).
+uid_of() { stat -c %u "$1" 2>/dev/null || stat -f %u "$1" 2>/dev/null; }
 
 # ---- a server ------------------------------------------------------------------
 # shellcheck disable=SC2120 # its arguments come from PASS (eval set --)
@@ -273,13 +281,19 @@ app_paths() {
 	TARGET_USER=$(id -un)
 	SYSTEM=false
 	if [ "$(id -u)" = 0 ]; then
-		if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
-			TARGET_USER=$SUDO_USER
+		by=${SUDO_USER:-${DOAS_USER:-}}
+		if [ -n "$by" ] && [ "$by" != root ]; then
+			TARGET_USER=$by
 		else
 			SYSTEM=true
 		fi
 	fi
-	if $SYSTEM; then
+	if $SYSTEM && [ "$OS" = freebsd ]; then
+		APP_DIR=/usr/local/boson
+		BIN_DIR=/usr/local/bin
+		DESKTOP_DIR=/usr/local/share/applications
+		ICON_DIR=/usr/local/share/icons/hicolor/512x512/apps
+	elif $SYSTEM; then
 		APP_DIR=/opt/boson
 		BIN_DIR=/usr/local/bin
 		DESKTOP_DIR=/usr/share/applications
@@ -304,8 +318,10 @@ as_user() {
 	if [ "$(id -u)" = 0 ] && ! $SYSTEM && [ "$TARGET_USER" != root ]; then
 		if command -v runuser >/dev/null 2>&1; then
 			runuser -u "$TARGET_USER" -- "$@"
-		else
+		elif command -v sudo >/dev/null 2>&1; then
 			sudo -u "$TARGET_USER" -- "$@"
+		else
+			doas -u "$TARGET_USER" "$@"
 		fi
 	else
 		"$@"
@@ -313,6 +329,11 @@ as_user() {
 }
 
 have_libs() {
+	if [ "$OS" = freebsd ]; then
+		command -v pkg >/dev/null 2>&1 || return 1
+		for p in $PKGS; do pkg info -e "$p" 2>/dev/null || return 1; done
+		return 0
+	fi
 	command -v ldconfig >/dev/null 2>&1 || PATH=$PATH:/sbin:/usr/sbin
 	libs=$(ldconfig -p 2>/dev/null) || return 1
 	for l in libgtk-4.so.1 libwebkitgtk-6.0.so.4 libjavascriptcoregtk-6.0.so.1 libsoup-3.0.so.0; do
@@ -327,6 +348,12 @@ deps_plan() {
 	PRETTY=$(os_field PRETTY_NAME)
 	PRETTY=${PRETTY:-$id}
 	PKG_CMD='' PKGS=''
+	if [ "$OS" = freebsd ]; then
+		PRETTY="FreeBSD $(freebsd-version -u 2>/dev/null || uname -r)"
+		PKG_CMD=pkg
+		PKGS="gtk4 webkit2-gtk_60 gstreamer1-plugins-good xdg-utils"
+		return
+	fi
 	for f in $id $like; do
 		case "$f" in
 		debian | ubuntu)
@@ -351,6 +378,8 @@ deps_plan() {
 }
 
 too_old() {
+	[ "$OS" != freebsd ] || die "pkg has no webkit2-gtk_60 here (it's in FreeBSD 14 and later's
+    packages). Meanwhile, Boson runs in the browser: $WEB_APP"
 	die "$PRETTY doesn't have WebKitGTK 6.0, which the Boson app needs.
     It's in Ubuntu 22.04+, Debian 12+, Fedora 39+, Arch, openSUSE Tumbleweed
     and RHEL/Alma/Rocky 10 (with EPEL). Meanwhile, Boson runs in the browser: $WEB_APP"
@@ -377,6 +406,13 @@ install_deps() {
 		pacman -Si webkitgtk-6.0 >/dev/null 2>&1 || as_root pacman -Sy --noconfirm
 		# shellcheck disable=SC2086
 		as_root pacman -S --needed --noconfirm $PKGS ;;
+	pkg)
+		export ASSUME_ALWAYS_YES=yes
+		as_root env ASSUME_ALWAYS_YES=yes pkg bootstrap -y >/dev/null 2>&1 || true
+		as_root env ASSUME_ALWAYS_YES=yes pkg update -q
+		pkg rquery %n webkit2-gtk_60 >/dev/null 2>&1 || return 3
+		# shellcheck disable=SC2086
+		as_root env ASSUME_ALWAYS_YES=yes pkg install -y $PKGS ;;
 	zypper)
 		zypper -q info libwebkitgtk-6_0-4 2>/dev/null | grep -q '^Name' || return 3
 		# shellcheck disable=SC2086
@@ -406,6 +442,8 @@ verify() {
 	[ -n "$want" ] || { echo "SHA256SUMS.txt has no line for $ASSET"; return 1; }
 	if command -v sha256sum >/dev/null 2>&1; then
 		got=$(sha256sum "$TMP/$ASSET" | cut -d' ' -f1)
+	elif command -v sha256 >/dev/null 2>&1; then
+		got=$(sha256 -q "$TMP/$ASSET")
 	else
 		got=$(shasum -a 256 "$TMP/$ASSET" | cut -d' ' -f1)
 	fi
@@ -433,10 +471,10 @@ place() {
 		done
 		# Directories this run made under the home, too.
 		for p in "$BIN_DIR" "$DESKTOP_DIR" "$HOME_DIR/.local" "$HOME_DIR/.local/share" "$HOME_DIR/.local/share/icons"; do
-			[ -d "$p" ] && [ "$(stat -c %u "$p" 2>/dev/null)" = 0 ] && chown "$TARGET_USER:$group" "$p"
+			[ -d "$p" ] && [ "$(uid_of "$p")" = 0 ] && chown "$TARGET_USER:$group" "$p"
 		done
 		for p in "$DATA_HOME/icons/hicolor" "$DATA_HOME/icons/hicolor/512x512" "$ICON_DIR"; do
-			[ -d "$p" ] && [ "$(stat -c %u "$p" 2>/dev/null)" = 0 ] && chown "$TARGET_USER:$group" "$p"
+			[ -d "$p" ] && [ "$(uid_of "$p")" = 0 ] && chown "$TARGET_USER:$group" "$p"
 		done
 	fi
 	return 0
@@ -474,15 +512,19 @@ uninstall() {
 
 app() {
 	case "$(uname -s)" in
-	Linux) ;;
+	Linux) OS=linux ;;
+	FreeBSD) OS=freebsd ;;
 	Darwin) say "  On a Mac, get Boson from $DOWNLOADS (or use $WEB_APP)."; say ""; exit 0 ;;
-	*BSD | DragonFly) say "  There's no Boson app for $(uname -s) yet. Boson runs in the browser: $WEB_APP"; say ""; exit 0 ;;
-	*) die "This installs the Boson app on Linux. For $(uname -s), see $DOWNLOADS" ;;
+	*BSD | DragonFly) say "  There's no Boson app for $(uname -s) yet (there is for FreeBSD). Boson runs in the browser: $WEB_APP"; say ""; exit 0 ;;
+	*) die "This installs the Boson app on Linux and FreeBSD. For $(uname -s), see $DOWNLOADS" ;;
 	esac
 	$UNINSTALL && uninstall
-	case "$(uname -m)" in
-	x86_64 | amd64) ;;
-	*) die "The Boson app for Linux is built for x86_64 so far (this is $(uname -m)).
+	case "$OS:$(uname -m)" in
+	*:x86_64 | *:amd64) ASSET=Boson-$OS-x86_64.tar.gz ;;
+	freebsd:arm64 | freebsd:aarch64) ASSET=Boson-freebsd-arm64.tar.gz ;;
+	linux:*) die "The Boson app for Linux is built for x86_64 so far (this is $(uname -m)).
+    Boson runs in the browser meanwhile: $WEB_APP" ;;
+	*) die "The Boson app for FreeBSD is built for amd64 and arm64 (this is $(uname -m)).
     Boson runs in the browser meanwhile: $WEB_APP" ;;
 	esac
 	app_paths
@@ -506,12 +548,15 @@ app() {
 		say "  Boson needs a few system packages ($PKG_CMD):"
 		printf '%s\n' "$PKGS" | fold -s -w 66 | while IFS= read -r line; do note "  $line"; done
 		if [ "$(id -u)" != 0 ]; then
-			command -v sudo >/dev/null 2>&1 || die "Installing them needs root, and there's no sudo. Run this as root, or install them and re-run with --no-deps."
+			command -v "$SUDO" >/dev/null 2>&1 || die "Installing them needs root, and there's no sudo or doas. Run this as root, or install them and re-run with --no-deps."
 		fi
 		if confirm "Install them now?"; then
-			if [ "$(id -u)" != 0 ] && ! sudo -n true 2>/dev/null; then
+			if [ "$(id -u)" != 0 ] && [ "$SUDO" = sudo ] && ! sudo -n true 2>/dev/null; then
 				note "sudo will ask for your password."
 				sudo -v </dev/tty || die "sudo didn't work, so the packages weren't installed."
+			elif [ "$(id -u)" != 0 ] && [ "$SUDO" = doas ] && ! doas -n true 2>/dev/null; then
+				# doas has no -v to remember the password, so: root for the whole run.
+				die "Installing them needs root: run this with doas (… | doas sh), or install them and re-run with --no-deps."
 			fi
 			if (install_deps) >"$TMP/deps.log" 2>&1 </dev/null; then rc=0; else rc=$?; fi
 			if [ "$rc" != 0 ]; then
@@ -528,7 +573,7 @@ app() {
 	for t in tar gzip mktemp; do
 		command -v "$t" >/dev/null 2>&1 || die "needs $t: install it with your package manager and run this again."
 	done
-	command -v sha256sum >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1 ||
+	command -v sha256sum >/dev/null 2>&1 || command -v sha256 >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1 ||
 		die "needs sha256sum (coreutils): install it and run this again."
 	command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1 ||
 		die "needs curl or wget: install one and run this again."
