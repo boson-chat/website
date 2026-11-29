@@ -1,5 +1,5 @@
-# get.boson.chat: `curl -fsSL https://get.boson.chat | sudo sh` gets the
-# stack's install.sh; a browser gets a short page with that command.
+# get.boson.chat: `curl -fsSL https://get.boson.chat | sh` gets get/boson.sh (the app or a server; /app, /server skip the question).
+# A browser gets a short page with the commands.
 # Deployed by .github/workflows/deploy.yml (job "get") on push to main.
 name = "boson-get"
 main = "worker.js"

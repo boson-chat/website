@@ -622,7 +622,7 @@ export function DocsPage() {
                   directory, and an admin panel for users, invites, sign-in providers, network
                   settings and service health. You can run it on your own domain, on a fresh
                   server or next to the IRC server you already have, with one command:{' '}
-                  <span class="num">curl -fsSL https://get.boson.chat | sudo sh</span>.
+                  <span class="num">curl -fsSL https://get.boson.chat/server | sudo sh</span>.
                 </p>
                 <p class="muted">
                   The <a href="/self-host" class="docs-link">self-host guides</a> walk through

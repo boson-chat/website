@@ -159,6 +159,8 @@ jobs:
           node-version: '24'
       - name: test
         run: node --test get/worker.test.mjs
+      - name: shellcheck get/boson.sh
+        run: shellcheck -s sh -S warning get/boson.sh
       - name: Deploy
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.CLOUDFLARE_API_TOKEN != ''
         uses: cloudflare/wrangler-action@da0e0dfe58b7a431659754fdf3f186c529afbe65 # v3.14.1
