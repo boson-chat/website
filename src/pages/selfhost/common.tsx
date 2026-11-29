@@ -7,7 +7,7 @@ import { DataTable, K } from './GuideLayout';
 // README.md, install.sh, docs/{setup,reverse-proxy,federation,push,updates}.md
 // and the wizard's code (images/setup/internal/stack: answers.go, plan.go).
 
-export const INSTALL_CMD = 'curl -fsSL https://get.boson.chat | sudo sh';
+export const INSTALL_CMD = 'curl -fsSL https://get.boson.chat/server | sudo sh';
 export const STACK_REPO = 'https://github.com/boson-chat/stack';
 const STACK_DOCS = `${STACK_REPO}/blob/main/docs`;
 
@@ -131,7 +131,7 @@ The page has a self-signed certificate, so your browser warns once.`}
           directory, default <K>/opt/boson-stack</K>), <K>--port</K> (wizard port, default 8443).
         </li>
       </ul>
-      <CodeBlock code="curl -fsSL https://get.boson.chat | sudo sh -s -- --yes --dir /opt/boson-stack" shell label="With options" />
+      <CodeBlock code="curl -fsSL https://get.boson.chat/server | sudo sh -s -- --yes --dir /opt/boson-stack" shell label="With options" />
       <p class="muted">
         The wizard switches itself off when you press <strong>Close setup</strong> at the end, or
         after 30 minutes. Running the installer again later is safe: the wizard reads your install

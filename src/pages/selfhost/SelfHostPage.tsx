@@ -95,7 +95,7 @@ export function SelfHostPage() {
         <CodeBlock code={INSTALL_CMD} shell label="The installer" />
         <p class="muted">
           It starts the wizard on <K>https://&lt;server-ip&gt;:8443</K> with a one-time code.
-          Prefer to read it first? <a class="docs-link" href="https://get.boson.chat/install.sh" rel="noopener">get.boson.chat/install.sh</a>.
+          Prefer to read it first? <a class="docs-link" href="https://get.boson.chat/server.sh" rel="noopener">get.boson.chat/server.sh</a>.
         </p>
         <p class="muted">
           The admin panel sends anonymous <a class="docs-link" href="/telemetry">usage &amp; health
