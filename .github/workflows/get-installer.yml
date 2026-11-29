@@ -1,0 +1,53 @@
+# Runs get/boson.sh --app for real on FreeBSD (amd64), against the newest
+# boson-chat/boson release: pkg installs GTK 4 + WebKitGTK 6.0, then the
+# app goes in for a user (through sudo) and for everyone (as root).
+# The Linux distros were tested by hand in containers; FreeBSD needs a VM,
+# so it gets a job of its own, only when the launcher changes.
+name: get.boson.chat installer
+
+on:
+  pull_request:
+    paths: [get/boson.sh, .github/workflows/get-installer.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  freebsd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: FreeBSD 14.4
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: "14.4"
+          usesh: true
+          prepare: |
+            pkg install -y curl sudo
+            pw useradd -n tester -m -s /bin/sh
+            echo 'tester ALL=(ALL) NOPASSWD: ALL' >/usr/local/etc/sudoers.d/tester
+          run: |
+            set -eu
+            # For a user, through sudo: installs the packages too.
+            su -m tester -c 'cd /tmp && sh '"$PWD"'/get/boson.sh --app -y' </dev/null
+            h=/home/tester
+            test -x $h/.local/share/boson/boson
+            test -L $h/.local/bin/boson
+            grep -q "^Exec=\"$h/.local/share/boson/boson\" %u" $h/.local/share/applications/boson.desktop
+            test "$(stat -f %Su $h/.local/share/boson/boson)" = tester
+            pkg info -e gtk4 && pkg info -e webkit2-gtk_60
+            # The binary links against what pkg installed.
+            ! ldd $h/.local/share/boson/boson | grep 'not found'
+            # Again: an update in place, packages already there.
+            su -m tester -c 'cd /tmp && sh '"$PWD"'/get/boson.sh --app -y' </dev/null
+            # For everyone, as root.
+            sh get/boson.sh --app -y </dev/null
+            test -x /usr/local/boson/boson
+            test -f /usr/local/share/applications/boson.desktop
+            # And out again.
+            su -m tester -c 'cd /tmp && sh '"$PWD"'/get/boson.sh --uninstall -y' </dev/null
+            test ! -e $h/.local/share/boson
+            sh get/boson.sh --uninstall -y </dev/null
+            test ! -e /usr/local/boson
